@@ -18,7 +18,6 @@ APK on an Android device and allow installation from that source when prompted.
 
 - `mobile/` — Flutter app for iOS and Android
 - `backend/` — Go API and upstream adapters
-- `deploy/radar-api.yaml` — Kubernetes resources for `radar.lystic.dev`
 - `docs/architecture.md` — data-source decisions, freshness model, safety notes,
   and the Level-II elevation roadmap
 - `docs/google-play-release.md` — the audited Google Play publishing checklist
@@ -47,7 +46,7 @@ APK on an Android device and allow installation from that source when prompted.
   deduplication, and automatic cancellation when all notification types are off
 - foreground wake lock so the screen remains on while HyprRadar is open
 - bounded/coalesced upstream caching, stale-on-error behavior, and SSE refresh
-- non-root container, health probes, GHCR publishing, and Kubernetes manifests
+- non-root container, health probes, and GHCR publishing
 - responsive Flexoki landing page at `radar.lystic.dev` with no external asset
   dependencies
 
@@ -88,9 +87,8 @@ Useful endpoints:
 - `GET /api/v1/lightning/updates` (server-sent events)
 
 All server configuration uses the `RADAR_` environment variables documented in
-`backend/internal/config/config.go`. Non-secret values are mirrored by the
-Kubernetes ConfigMap; `RADAR_AGGREGATE_TOKEN_KEY` comes from the
-`radar-api-generation` Secret.
+`backend/internal/config/config.go`. `RADAR_AGGREGATE_TOKEN_KEY` is a secret: keep
+it out of source control and share the same value across every replica.
 
 ## Run the mobile app
 
@@ -122,14 +120,7 @@ docker run --rm -p 8080:8080 \
 
 Pushes to `main` publish `ghcr.io/<owner>/<repository>:latest` and a commit tag.
 Version tags also publish semantic-version tags. CI never deploys to Kubernetes.
-
-The checked-in deployment follows the existing Lystic cluster conventions, but
-it is intentionally unapplied. Review it and use a server-side dry run before
-requesting an actual deployment:
-
-```bash
-kubectl apply --server-side --dry-run=server -f deploy/radar-api.yaml
-```
+The configuration for `radar.lystic.dev` is kept outside this repository.
 
 Do not treat this display as a replacement for Wireless Emergency Alerts, NOAA
 Weather Radio, local authorities, or safe driving judgment. Radar reflectivity

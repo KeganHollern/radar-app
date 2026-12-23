@@ -432,32 +432,23 @@ by the selected basemap provider.
 
 ## Kubernetes and release operations
 
-`deploy/radar-api.yaml` mirrors the inspected `tesl` conventions: namespace
-`default`, two rolling replicas, non-root execution, `enableServiceLinks: false`,
-GHCR `:latest`, Keel polling, ClusterIP Service, and NGINX Ingress. It adds HTTP
-health/readiness probes, a disruption budget, a read-only root filesystem, dropped
-capabilities, bounded `/tmp`, and resource requests/limits.
+The configuration for `radar.lystic.dev` is kept outside this repository. It runs
+two rolling replicas as a non-root user with a read-only root filesystem, dropped
+capabilities, bounded `/tmp`, health/readiness probes, a disruption budget, and
+resource requests/limits.
 
-The manifest has **not** been applied. Before an operator applies it:
+Before changing the deployment:
 
-1. Confirm `ghcr.io/keganhollern/radar-app:latest` exists. The manifest references
-   the existing `default/ghcr-pull` Secret so it can pull a private package.
-2. Confirm DNS for `radar.lystic.dev` targets the ingress.
-3. Confirm `default/lystic-wildcard-tls` remains the certificate Secret. A
-   read-only cluster lookup confirmed that name on 2026-07-12; the checked-in
-   Cloudflare tunnel already routes `*.lystic.dev` to the NGINX ingress.
-4. Review requests/limits under realistic tile concurrency. Level-II decoding and
+1. Review requests/limits under realistic tile concurrency. Level-II decoding and
    rendering will need a separately sized worker rather than silently increasing
    API pod work.
-5. Verify the NWS `User-Agent` contact and upstream rate/cache configuration.
-6. Run a server-side dry run and inspect the diff, then obtain explicit permission
-   before any real Kubernetes mutation.
+2. Verify the NWS `User-Agent` contact and upstream rate/cache configuration.
 
 The GitHub workflows test Go and Flutter on pull requests. The API workflow also
 builds the image; pushes to the default branch publish `latest` and a commit tag
 to GHCR, while version tags publish semantic-version tags. CI deliberately does
-not run `kubectl`. Keel may update an already-installed deployment after `latest`
-changes, so enabling the deployment is itself an operational decision.
+not run `kubectl`. The live deployment follows `latest`, so a push to the default
+branch that builds an image also updates production.
 
 ## Known gaps before the full requested product
 
@@ -467,9 +458,8 @@ changes, so enabling the deployment is itself an operational decision.
 - Zone-derived alert geometry and the event-to-style policy still need
   validation across a broad set of real active-alert samples.
 - The public tile route needs edge rate limiting before a large public launch.
-  The present cloudflared/ingress setup does not trust end-user forwarded IPs, so
-  per-source-IP NGINX limits would incorrectly pool all users behind cloudflared
-  and are intentionally not enabled in this app manifest.
+  Traffic arrives through cloudflared, so limits keyed on the connecting IP would
+  incorrectly pool all users together and are intentionally not enabled.
 - End-to-end freshness SLOs, upstream outage alerts, and data-age dashboards need
   production traffic and chosen ingest strategy.
 - Background behavior needs on-device tests. The app is live while foregrounded;

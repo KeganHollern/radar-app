@@ -84,15 +84,13 @@ Signing screen.
    ```sh
    curl -fsS https://radar.lystic.dev/healthz
    curl -fsS https://radar.lystic.dev/privacy | grep 'HyprRadar Privacy Policy'
-   kubectl get ingress radar-api -n default \
-     -o jsonpath='{.metadata.annotations.nginx\.ingress\.kubernetes\.io/enable-access-log}'
    ```
 
-   The last command must print `false`. The audited app sends Near me coordinates
-   in a POST body, and this ingress setting also protects older GET clients from
-   raw query-URL logging. Apply the operator's retention/deletion procedure to
-   historical ingress logs that predate this fix. Also review Cloudflare HTTP
-   logs/Logpush retention for old GET query URLs; the audit token did not have
+   Also confirm that the gateway in front of the API does not write access logs for
+   `radar.lystic.dev`. The audited app sends Near me coordinates in a POST body, and
+   disabling those logs also protects older GET clients from raw query-URL logging.
+   Apply the operator's retention/deletion procedure to historical ingress logs that
+   predate this fix. Also review Cloudflare HTTP logs/Logpush retention for old GET query URLs; the audit token did not have
    permission to verify that account-level setting.
 4. Open the privacy URL in a private browser window. It must work without login,
    geoblocking, a downloadable PDF, or edit permission.
