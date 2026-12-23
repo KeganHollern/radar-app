@@ -300,8 +300,10 @@ can establish its own baseline. Resuming after an explicit pause also advances a
 persisted baseline generation, preventing alerts accumulated while off from
 flooding the tray. The API forwards rounded points to NWS and uses keyed hashes
 for its bounded in-memory alert-cache keys. It actively purges expired entries;
-query strings are omitted from application access logs and no request coordinate
-is written to persistent app or backend storage. The first nearby check does not baseline: a
+query strings are omitted from application access logs and no Near me coordinate
+from the current app is written to persistent backend storage. The gateway in front
+of the API separately logs request URLs and IP addresses, including lightning map
+bounds, for about 14 days. The first nearby check does not baseline: a
 current life-threatening warning is surfaced immediately when monitoring begins.
 
 The Settings test notification checks local delivery independently of real

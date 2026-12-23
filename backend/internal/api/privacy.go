@@ -63,10 +63,10 @@ const privacyPage = `<!doctype html>
   <header>
     <a href="/">← HyprRadar</a>
     <h1>Privacy Policy</h1>
-    <p class="updated">Effective and last updated August 21, 2026</p>
+    <p class="updated">Effective and last updated December 22, 2026</p>
   </header>
   <main>
-    <p class="summary"><strong>Summary:</strong> HyprRadar has no accounts, ads, or analytics. Location is optional. It is used for the map and, only if you enable it, Near me alerts while the app is closed. HyprRadar does not sell personal data or build a location history.</p>
+    <p class="summary"><strong>Summary:</strong> HyprRadar has no accounts, ads, or analytics. Location is optional. It is used for the map and, only if you enable it, Near me alerts while the app is closed. Our server keeps request logs, which include IP addresses and the map area you view, for about 14 days. HyprRadar does not sell personal data.</p>
 
     <h2>Who operates HyprRadar</h2>
     <p>HyprRadar is maintained by Kegan Hollern (“HyprRadar,” “we,” or “us”). Privacy questions can be sent to <a href="mailto:keganhollern@gmail.com">keganhollern@gmail.com</a>.</p>
@@ -76,7 +76,8 @@ const privacyPage = `<!doctype html>
       <li><strong>Foreground location.</strong> If you grant location permission, the app accesses approximate or precise device location to show your position, center or follow the map, choose nearby radar, and reopen at a useful area. Live foreground coordinates are processed on the device.</li>
       <li><strong>Saved startup location.</strong> The app saves latitude, longitude rounded to three decimal places (roughly 100-meter precision), and the observation time in app preferences on your device. It uses this only to choose the next startup view. It overwrites the value as newer accepted locations arrive, and deletes it when next read after it is more than 30 days old. Android backup rules exclude these preferences from cloud backup and device-to-device transfer.</li>
       <li><strong>Optional background location.</strong> If you enable Near me background alerts and choose Android’s “Allow all the time” access, Android may give the app a current or recent location during a periodic check while the app is closed or not in use. Before transmission, HyprRadar rounds latitude and longitude to three decimal places. It sends that point in an encrypted HTTPS POST request body, rather than a URL, through <code>radar.lystic.dev</code> to the U.S. National Weather Service only to request active alerts covering the point. Choosing Nationwide alerts does not use background location.</li>
-      <li><strong>Map area and network data.</strong> Loading the visible map and weather layers sends map tile coordinates, requested bounds, IP address, and ordinary network metadata to the services that deliver those layers. A map view can indicate an area you chose to view, which may be near your location.</li>
+      <li><strong>Map area and network data.</strong> Loading the visible map and weather layers sends map tile coordinates, requested bounds, IP address, and ordinary network metadata to the services that deliver those layers. A map view can indicate an area you chose to view. When the map is centered on you or following you, the requested area can reveal your location, sometimes precisely.</li>
+      <li><strong>Server logs.</strong> Our server records each request it receives from the app or website: the time, IP address, app or browser identifier, and requested address, which can include the radar station, map tiles, and map area. We use these logs to run, secure, and troubleshoot the service.</li>
       <li><strong>App settings.</strong> Alert choices, map-layer choices, notification deduplication identifiers, and similar preferences are stored locally so the app behaves as requested.</li>
     </ul>
 
@@ -91,8 +92,9 @@ const privacyPage = `<!doctype html>
     <p>We do not sell personal data. We do not use it for advertising, profiling, or analytics. HyprRadar has no user account system and does not receive your name, email address, contacts, advertising ID, payment data, or health records.</p>
 
     <h2>Retention and deletion</h2>
-    <p>The HyprRadar server does not create user profiles or a persistent location database. A rounded Near me request and its alert response remain only in bounded server-memory caches. Expired entries are actively purged, normally no later than about 12 minutes after the last matching request. The current app keeps the point out of the URL, raw ingress access logging is disabled, and the application log records only the path—not query strings or client IP addresses. Infrastructure providers may process limited network and security data under their own policies.</p>
-    <p>You can stop background collection by selecting Nationwide, turning off all background notifications, changing location permission, or clearing/uninstalling the app. Clearing app storage or uninstalling removes HyprRadar’s local settings and saved startup location. Because there is no account or long-term user record on the server, there is no account data to delete. Contact us at the address above with a privacy or deletion question.</p>
+    <p>Server logs are kept for about 14 days and then deleted automatically. We do not use them to create user profiles.</p>
+    <p>A rounded Near me request and its alert response remain only in bounded server-memory caches. Expired entries are actively purged, normally no later than about 12 minutes after the last matching request. The current app sends the point in the request body, so it is not written to the server logs. Older app versions that put the point in the requested address may have it logged. Infrastructure providers may process limited network and security data under their own policies.</p>
+    <p>You can stop background collection by selecting Nationwide, turning off all background notifications, changing location permission, or clearing/uninstalling the app. Clearing app storage or uninstalling removes HyprRadar’s local settings and saved startup location. Because there is no account or long-term user record on the server, there is no account data to delete, and server logs expire as described above. Contact us at the address above with a privacy or deletion question.</p>
 
     <h2>Security</h2>
     <p>Production app traffic uses HTTPS. Location precision is reduced before a Near me request leaves the device. Server caches are memory-only and bounded, and the app excludes saved location preferences from Android backup. No method of transmission or storage is guaranteed to be completely secure.</p>

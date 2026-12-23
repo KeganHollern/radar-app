@@ -86,12 +86,12 @@ Signing screen.
    curl -fsS https://radar.lystic.dev/privacy | grep 'HyprRadar Privacy Policy'
    ```
 
-   Also confirm that the gateway in front of the API does not write access logs for
-   `radar.lystic.dev`. The audited app sends Near me coordinates in a POST body, and
-   disabling those logs also protects older GET clients from raw query-URL logging.
-   Apply the operator's retention/deletion procedure to historical ingress logs that
-   predate this fix. Also review Cloudflare HTTP logs/Logpush retention for old GET query URLs; the audit token did not have
-   permission to verify that account-level setting.
+   The gateway in front of the API logs every request for about 14 days, including
+   the IP address and URL. Confirm that the published policy still matches the real
+   fields and retention. The audited app sends Near me coordinates in a POST body,
+   which is not logged; older GET clients put them in the URL, which is. Also review
+   Cloudflare HTTP logs/Logpush retention for old GET query URLs; the audit token did
+   not have permission to verify that account-level setting.
 4. Open the privacy URL in a private browser window. It must work without login,
    geoblocking, a downloadable PDF, or edit permission.
 5. Confirm that the developer name and privacy contact in the policy match the
@@ -189,8 +189,10 @@ current audited source are:
 - **Data safety:** disclose optional location collection for app functionality.
   Near me obtains device location in background, rounds it to three decimal
   places, sends it in a non-URL HTTPS POST body through the HyprRadar service to
-  NWS, and actively expires its short-lived memory-cache entry. Also evaluate
-  map viewport requests,
+  NWS, and actively expires its short-lived memory-cache entry. Map viewport
+  requests are different: the gateway logs their bounds with the IP address for
+  about 14 days, and the bounds are centered on the user when the map follows them.
+  Do not describe that location data as processed ephemerally. Also evaluate
   OpenFreeMap, Cloudflare, Google Play services, and IP/network processing.
   Conservatively evaluate both approximate and precise location and whether the
   NWS transfer counts as “shared” under Google's definitions.

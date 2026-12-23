@@ -32,7 +32,8 @@ func TestPrivacyPageIsPublicAndComplete(t *testing.T) {
 		"roughly 100-meter precision",
 		"HTTPS POST request body",
 		"actively purged",
-		"raw ingress access logging is disabled",
+		"Server logs are kept for about 14 days",
+		"the requested area can reveal your location",
 		"Retention and deletion",
 		"We do not sell personal data",
 	} {
