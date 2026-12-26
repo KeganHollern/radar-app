@@ -29,6 +29,7 @@ func TestPrivacyPageIsPublicAndComplete(t *testing.T) {
 		"Kegan Hollern",
 		"keganhollern@gmail.com",
 		"Optional background location",
+		"Location in a web browser",
 		"roughly 100-meter precision",
 		"HTTPS POST request body",
 		"actively purged",

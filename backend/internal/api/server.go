@@ -139,6 +139,9 @@ func (s *Server) runCacheJanitor(ctx context.Context) {
 func (s *Server) routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", s.landing)
+	mux.HandleFunc("GET /live", s.livePage)
+	mux.Handle("GET /live/{$}", http.RedirectHandler("/live", http.StatusPermanentRedirect))
+	mux.HandleFunc("GET /live/assets/{version}/{name}", s.liveAsset)
 	mux.HandleFunc("GET /privacy", s.privacy)
 	mux.HandleFunc("GET /healthz", s.health)
 	mux.HandleFunc("GET /readyz", s.ready)

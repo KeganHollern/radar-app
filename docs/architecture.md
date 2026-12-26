@@ -398,6 +398,30 @@ API and use shared object storage for immutable current-generation tiles. A
 single elected ingest worker (with a reconciliation loop) prevents duplicate
 national/station processing; API replicas serve the published generations.
 
+### Browser client
+
+`/live` is a second client of the same public API, embedded in the Go binary with
+`go:embed`. It follows the mobile rules for generation-pinned tiles, the 20 km
+station handoff, double-buffered radar layers, and lightning pacing. It differs
+where a browser differs:
+
+- Location is requested once on load. The map starts on the continental United
+  States, or on a saved location less than 30 days old, and moves only if the
+  user has not already moved it. Blocking location deletes the saved value.
+- Dragging the map stops Follow mode. A desktop rarely reports a new fix, so
+  returning to the user later would look like a fault. The screen wake lock is
+  held only while following.
+- Alert fills sit under the radar and their outlines above it, so a fill never
+  tints an echo. Place names and boundaries are drawn above both.
+- Alerts that cover the user are found in the browser from the national set. The
+  position is not sent to the API for this.
+- A hidden tab closes its streams.
+
+Asset URLs contain a hash of all embedded assets and are cached as immutable. The
+page itself is always revalidated. The page has a strict Content Security Policy:
+scripts only from its own origin, and connections only to its own origin and the
+OpenFreeMap tile host.
+
 ## Basemap and visual system
 
 Use a MapLibre-compatible vector style configured at build/runtime. The style and

@@ -40,6 +40,9 @@ jobs:
       - name: Test API
         working-directory: backend
         run: go test -race ./...
+      - name: Test web radar
+        working-directory: backend/internal/api/web
+        run: node --test tests/
 
   image:
     needs: test

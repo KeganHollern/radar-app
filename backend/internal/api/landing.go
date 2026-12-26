@@ -39,9 +39,10 @@ const landingPage = `<!doctype html>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="HyprRadar is a live-only weather radar built for a clear, glanceable view of the road ahead.">
+  <meta name="description" content="Live weather radar and National Weather Service alerts on one clear map. Opens in your browser, with nothing to install.">
   <meta name="theme-color" content="#100f0f">
   <title>HyprRadar — Live weather radar</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%231c1b1a'/%3E%3Cpath d='M5 10c5-6 11-4 15 0s8 2 12 7c4 5 1 12-5 12-5 0-7-4-12-4C8 25 2 17 5 10Z' fill='%233aa99f'/%3E%3Cpath d='m29 24-5 11 5-3 5 3Z' fill='%23fffcf0'/%3E%3C/svg%3E">
   <style>
     :root {
       color-scheme: dark;
@@ -503,6 +504,7 @@ const landingPage = `<!doctype html>
     </a>
     <nav class="site-nav" aria-label="Primary navigation">
       <a href="#capabilities">What it does</a>
+      <a href="/live">Live radar</a>
       <a href="https://github.com/KeganHollern/radar-app">GitHub</a>
       <a href="https://lystic.dev">Lystic.dev</a>
     </nav>
@@ -513,15 +515,15 @@ const landingPage = `<!doctype html>
       <div class="hero-copy">
         <p class="eyebrow"><span class="live-dot" aria-hidden="true"></span>Live radar. No timeline.</p>
         <h1 id="hero-title">See what’s <span>ahead.</span></h1>
-        <p class="lede">HyprRadar keeps current radar, active weather alerts, and your position together in one calm, glanceable map—built for the road, not the forecast cycle.</p>
+        <p class="lede">HyprRadar keeps current radar, active weather alerts, and your position together in one calm, glanceable map. Open it right here in your browser, with nothing to install and no account.</p>
         <div class="actions">
-          <a class="button primary" href="https://github.com/KeganHollern/radar-app">
+          <a class="button primary" href="/live">
+            Open live radar
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+          </a>
+          <a class="button" href="https://github.com/KeganHollern/radar-app">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 9 4 12l4 3M16 9l4 3-4 3M14 5l-4 14"/></svg>
             View the source
-          </a>
-          <a class="button" href="https://lystic.dev">
-            More from Lystic
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
           </a>
         </div>
         <p class="live-only">

@@ -49,6 +49,8 @@ APK on an Android device and allow installation from that source when prompted.
 - non-root container, health probes, and GHCR publishing
 - responsive Flexoki landing page at `radar.lystic.dev` with no external asset
   dependencies
+- the same live radar in a browser at `radar.lystic.dev/live`, with nothing to
+  install
 
 The current official RIDGE station service exposes only the `0.5°` scan. The UI
 and API model support per-product elevation lists, but real higher tilts require
@@ -74,6 +76,7 @@ same origin so generated tile templates remain reachable.
 Useful endpoints:
 
 - `GET /` — HyprRadar landing page
+- `GET /live` — live radar in the browser
 - `GET /healthz` and `GET /readyz`
 - `GET /api/v1/config`
 - `GET /api/v1/stations`
@@ -89,6 +92,28 @@ Useful endpoints:
 All server configuration uses the `RADAR_` environment variables documented in
 `backend/internal/config/config.go`. `RADAR_AGGREGATE_TOKEN_KEY` is a secret: keep
 it out of source control and share the same value across every replica.
+
+## Web radar
+
+The API binary serves the browser radar at `/live`. Its source is in
+`backend/internal/api/web`: plain HTML, CSS, and JavaScript modules with no build
+step. To work on it, run the API with a matching origin and restart it after each
+edit, because the files are embedded in the binary:
+
+```bash
+cd backend
+RADAR_PUBLIC_BASE_URL=http://localhost:8080 \
+RADAR_AGGREGATE_TOKEN_KEY="local-development-key-change-me-32chars" \
+  go run ./cmd/radar-api
+# open http://localhost:8080/live
+(cd internal/api/web && node --test tests/)
+```
+
+`assets/core.js` holds the logic that has tests; `assets/app.js` holds the map and
+page. MapLibre GL JS 6.23.1 is vendored in `assets/`. To update it, copy
+`maplibre-gl.mjs`, `maplibre-gl-worker.mjs`, and `maplibre-gl.css` from the npm
+package's `dist` folder, rename the `.mjs` files to `.js`, and delete their
+`sourceMappingURL` comments.
 
 ## Run the mobile app
 
