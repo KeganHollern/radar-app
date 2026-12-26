@@ -106,7 +106,7 @@ RADAR_PUBLIC_BASE_URL=http://localhost:8080 \
 RADAR_AGGREGATE_TOKEN_KEY="local-development-key-change-me-32chars" \
   go run ./cmd/radar-api
 # open http://localhost:8080/live
-(cd internal/api/web && node --test tests/)
+(cd internal/api/web && node --test tests/*.test.js)
 ```
 
 `assets/core.js` holds the logic that has tests; `assets/app.js` holds the map and
