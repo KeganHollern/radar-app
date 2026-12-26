@@ -265,6 +265,12 @@ are simplified at `0.0075°` before being combined into one MultiPolygon and
 marked `radarGeometrySource`; inline NWS warning polygons remain unchanged. The
 simplification keeps nationwide alert refreshes responsive on mobile devices.
 Individual zone failures leave partial or null geometry without hiding the alert.
+Only the simplified shape of a zone is cached, with coordinates rounded to three
+decimals. Islets under `0.03°` become their bounding box and holes that small are
+filled, so that step can add area but not remove any. The raw documents for a busy
+day total about 250 MiB, twice the size of the shared cache. A background pass on
+each replica fills the zone cache without waiting for traffic, then tops it up
+every minute.
 
 Alert visibility is a device-local presentation preference. All event types are
 visible by default; the Settings panel persists disabled NWS event names and

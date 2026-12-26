@@ -85,3 +85,42 @@ func denseCircle(longitude, latitude, radius float64, points int) linearRing {
 	ring = append(ring, ring[0])
 	return ring
 }
+
+func TestSimplifyRingDropsNoiseDigits(t *testing.T) {
+	ring := linearRing{{-98.1234567, 30.1234567}, {-97.1, 30.2}, {-97.2, 31.3000001}, {-98.2, 31.4}, {-98.1234567, 30.1234567}}
+	got := simplifyRing(ring, zoneSimplifyToleranceDegrees)
+	if !validRing(got) || !positionsEqual(got[0], got[len(got)-1]) {
+		t.Fatalf("rounded ring is not closed: %v", got)
+	}
+	if got[0][0] != -98.123 || got[0][1] != 30.123 {
+		t.Fatalf("first vertex = %v, want three decimal places", got[0])
+	}
+}
+
+func TestSimplifyPolygonBoxesIsletsAndFillsPinholes(t *testing.T) {
+	circle := func(lon, lat, radius float64) linearRing {
+		var ring linearRing
+		for i := range 60 {
+			angle := 2 * math.Pi * float64(i) / 60
+			ring = append(ring, position{lon + radius*math.Cos(angle), lat + radius*math.Sin(angle)})
+		}
+		return append(ring, ring[0])
+	}
+	zone := multiPolygon{
+		{circle(-70, 44, 0.5), circle(-70, 44, 0.005), circle(-70.2, 44, 0.1)},
+		{circle(-69, 43, 0.01)},
+	}
+	got := simplifyMultiPolygon(zone, zoneSimplifyToleranceDegrees)
+	if len(got) != 2 || len(got[0]) != 2 {
+		t.Fatalf("want both polygons and only the large hole, got %v", got)
+	}
+	islet := got[1]
+	if len(islet) != 1 || len(islet[0]) != 5 || !validRing(islet[0]) {
+		t.Fatalf("islet = %v, want a closed box", islet)
+	}
+	for _, point := range zone[1][0] {
+		if point[0] < islet[0][0][0] || point[0] > islet[0][2][0] || point[1] < islet[0][0][1] || point[1] > islet[0][2][1] {
+			t.Fatalf("box %v leaves out %v", islet[0], point)
+		}
+	}
+}

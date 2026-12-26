@@ -2,9 +2,11 @@ package api
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -119,5 +121,28 @@ func TestZoneInvalidRefreshPreservesValidatedStaleShape(t *testing.T) {
 	polygons, err := server.fetchZone(context.Background(), request)
 	if err != nil || len(polygons) != 1 {
 		t.Fatalf("validated stale shape lost: polygons=%v error=%v", polygons, err)
+	}
+}
+
+func TestZoneCachesOnlyTheSimplifiedShape(t *testing.T) {
+	var ring strings.Builder
+	for i := range 2000 {
+		fmt.Fprintf(&ring, "[%.7f,30.0000%03d],", -98+float64(i)/2000, i%1000)
+	}
+	body := `{"type":"Feature","properties":{"name":"` + strings.Repeat("x", 5000) + `"},"geometry":{"type":"Polygon","coordinates":[[` +
+		ring.String() + `[-97,31],[-98,31],[-98.0000000,30.0000000]]]}}`
+	server, responseCache := alertCacheServer(&body)
+	request := zoneRequest{key: "forecast/TXZ001", target: "https://example.test/zones/forecast/TXZ001"}
+	fetched, err := server.fetchZone(context.Background(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, _, ok := responseCache.Get("alert-zone:"+request.key, time.Now())
+	if !ok || len(value.Body) > 500 {
+		t.Fatalf("cached %d bytes of a %d byte zone, found=%v", len(value.Body), len(body), ok)
+	}
+	cached, ok := server.cachedZone(request)
+	if !ok || !reflect.DeepEqual(cached, fetched) {
+		t.Fatalf("cached shape differs from the fetched one: %v and %v", cached, fetched)
 	}
 }

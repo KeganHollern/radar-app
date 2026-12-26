@@ -8,6 +8,12 @@ import "math"
 // Inline alert polygons are never passed through this simplifier.
 const zoneSimplifyToleranceDegrees = 0.0075
 
+// roundPosition keeps about 100 meters of precision. Finer digits are noise
+// after simplification, and they dominate the size of the national response.
+func roundPosition(value position) position {
+	return position{math.Round(value[0]*1000) / 1000, math.Round(value[1]*1000) / 1000}
+}
+
 func simplifyMultiPolygon(value multiPolygon, tolerance float64) multiPolygon {
 	result := make(multiPolygon, 0, len(value))
 	for _, item := range value {
@@ -18,10 +24,36 @@ func simplifyMultiPolygon(value multiPolygon, tolerance float64) multiPolygon {
 
 func simplifyPolygon(value polygon, tolerance float64) polygon {
 	result := make(polygon, 0, len(value))
-	for _, ring := range value {
+	for i, ring := range value {
+		// Coastal zones hold thousands of islets and pinholes that are invisible
+		// at driving zooms. Filling the holes and boxing the islets can only add
+		// to the area drawn, so no islet loses its alert.
+		if box, small := smallRingBox(ring, 4*tolerance); small {
+			if i == 0 {
+				return polygon{box}
+			}
+			continue
+		}
 		result = append(result, simplifyRing(ring, tolerance))
 	}
 	return result
+}
+
+// smallRingBox returns the bounding box of a ring no larger than limit in
+// either direction, rounded outward to the precision of roundPosition.
+func smallRingBox(ring linearRing, limit float64) (linearRing, bool) {
+	west, south := math.Inf(1), math.Inf(1)
+	east, north := math.Inf(-1), math.Inf(-1)
+	for _, point := range ring {
+		west, east = math.Min(west, point[0]), math.Max(east, point[0])
+		south, north = math.Min(south, point[1]), math.Max(north, point[1])
+	}
+	if len(ring) == 0 || east-west > limit || north-south > limit {
+		return nil, false
+	}
+	west, south = math.Floor(west*1000)/1000, math.Floor(south*1000)/1000
+	east, north = math.Ceil(east*1000)/1000, math.Ceil(north*1000)/1000
+	return linearRing{{west, south}, {east, south}, {east, north}, {west, north}, {west, south}}, true
 }
 
 func simplifyRing(value linearRing, tolerance float64) linearRing {
@@ -54,6 +86,9 @@ func simplifyRing(value linearRing, tolerance float64) linearRing {
 	combined := make(linearRing, 0, len(firstPath)+len(secondPath)-1)
 	combined = append(combined, firstPath...)
 	combined = append(combined, secondPath[1:]...)
+	for i, point := range combined {
+		combined[i] = roundPosition(point)
+	}
 	combined = removeConsecutiveDuplicates(combined)
 	if !positionsEqual(combined[0], combined[len(combined)-1]) {
 		combined = append(combined, combined[0])

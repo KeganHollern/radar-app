@@ -93,6 +93,7 @@ func (s *Server) enrichAlerts(ctx context.Context, body []byte) ([]byte, error) 
 		}
 		misses = append(misses, request)
 	}
+	s.zoneBacklog.Store(len(misses) > s.config.AlertZoneMax)
 	if len(misses) > s.config.AlertZoneMax {
 		misses = misses[:s.config.AlertZoneMax]
 	}
@@ -190,7 +191,7 @@ func (s *Server) cachedZone(request zoneRequest) (multiPolygon, bool) {
 }
 
 func (s *Server) fetchZone(ctx context.Context, request zoneRequest) (multiPolygon, error) {
-	result, err := s.fetcher.GetValidated(
+	result, err := s.fetcher.GetCompacted(
 		ctx,
 		"alert-zone:"+request.key,
 		request.target,
@@ -200,6 +201,7 @@ func (s *Server) fetchZone(ctx context.Context, request zoneRequest) (multiPolyg
 			_, err := parseZone(request.key, body)
 			return err
 		},
+		func(body []byte) ([]byte, error) { return compactZone(request.key, body) },
 		"application/geo+json",
 		"application/json",
 	)
@@ -207,6 +209,23 @@ func (s *Server) fetchZone(ctx context.Context, request zoneRequest) (multiPolyg
 		return nil, err
 	}
 	return parseZone(request.key, result.Value.Body)
+}
+
+// compactZone keeps only a zone's simplified shape. NWS zones run to several
+// megabytes each, and all the active ones together would push radar tiles out
+// of the shared cache.
+func compactZone(key string, body []byte) ([]byte, error) {
+	polygons, err := parseZone(key, body)
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(map[string]any{
+		"type": "Feature",
+		"geometry": map[string]any{
+			"type":        "MultiPolygon",
+			"coordinates": simplifyMultiPolygon(polygons, zoneSimplifyToleranceDegrees),
+		},
+	})
 }
 
 func parseZone(key string, body []byte) (multiPolygon, error) {
@@ -230,14 +249,13 @@ func parseZone(key string, body []byte) (multiPolygon, error) {
 		if err := json.Unmarshal(feature.Geometry.Coordinates, &coordinates); err != nil || !validPolygon(coordinates) {
 			return nil, fmt.Errorf("NWS zone %s has invalid Polygon coordinates", key)
 		}
-		coordinates = simplifyPolygon(coordinates, zoneSimplifyToleranceDegrees)
 		return multiPolygon{coordinates}, nil
 	case "MultiPolygon":
 		var coordinates multiPolygon
 		if err := json.Unmarshal(feature.Geometry.Coordinates, &coordinates); err != nil || !validMultiPolygon(coordinates) {
 			return nil, fmt.Errorf("NWS zone %s has invalid MultiPolygon coordinates", key)
 		}
-		return simplifyMultiPolygon(coordinates, zoneSimplifyToleranceDegrees), nil
+		return coordinates, nil
 	default:
 		return nil, fmt.Errorf("NWS zone %s has unsupported geometry %q", key, feature.Geometry.Type)
 	}

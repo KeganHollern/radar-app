@@ -400,3 +400,36 @@ func decodeSingleAlert(t *testing.T, body []byte) (map[string]any, map[string]an
 const geoJSONPolygon = `{"type":"Feature","geometry":{"type":"Polygon","coordinates":[[[-100,30],[-99,30],[-99,31],[-100,30]]]},"properties":{}}`
 
 const geoJSONMultiPolygon = `{"type":"Feature","geometry":{"type":"MultiPolygon","coordinates":[[[[-98,32],[-97,32],[-97,33],[-98,32]]]]},"properties":{}}`
+
+func TestAlertWarmerResolvesZonesWithoutTraffic(t *testing.T) {
+	var zones atomic.Int32
+	var provider *httptest.Server
+	provider = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/geo+json")
+		if r.URL.Path == "/alerts/active" {
+			_, _ = w.Write(alertCollection(
+				provider.URL+"/zones/forecast/TXZ001",
+				provider.URL+"/zones/forecast/TXZ002",
+				provider.URL+"/zones/forecast/TXZ003",
+			))
+			return
+		}
+		zones.Add(1)
+		_, _ = fmt.Fprint(w, geoJSONPolygon)
+	}))
+	defer provider.Close()
+
+	server := zoneTestAPI(provider, 1, 1)
+	server.config.AlertTTL = 10 * time.Millisecond
+	ctx, cancel := context.WithCancel(context.Background())
+	stopped := make(chan struct{})
+	go func() { server.runAlertWarmer(ctx); close(stopped) }()
+	for deadline := time.Now().Add(5 * time.Second); zones.Load() < 3 && time.Now().Before(deadline); {
+		time.Sleep(5 * time.Millisecond)
+	}
+	cancel()
+	<-stopped
+	if got := zones.Load(); got != 3 {
+		t.Fatalf("warmer fetched %d of 3 zones", got)
+	}
+}

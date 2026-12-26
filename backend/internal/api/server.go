@@ -18,6 +18,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/KeganHollern/radar-app/backend/internal/cache"
@@ -35,6 +36,10 @@ type Server struct {
 	lightning         *lightning.Service
 	lightningProvider *lightning.Provider
 	handler           http.Handler
+
+	// zoneBacklog reports that the last enrichment had more missing zone shapes
+	// than one pass may fetch.
+	zoneBacklog atomic.Bool
 
 	zoneFailureMu sync.Mutex
 	zoneFailures  map[string]time.Time
@@ -86,7 +91,36 @@ func (s *Server) Handler() http.Handler {
 
 func (s *Server) Run(ctx context.Context) {
 	go s.runCacheJanitor(ctx)
+	go s.runAlertWarmer(ctx)
 	s.lightningProvider.Run(ctx)
+}
+
+// alertWarmInterval is how often zone shapes are topped up without traffic.
+const alertWarmInterval = time.Minute
+
+// runAlertWarmer resolves national alert areas in the background. Each pass
+// fetches a bounded number of zone shapes, so without this a new replica shows
+// most alerts without an area until enough visitors have asked for them.
+func (s *Server) runAlertWarmer(ctx context.Context) {
+	target, err := s.alertsURL(nil)
+	if err != nil {
+		return
+	}
+	for {
+		if _, err := s.loadAlerts(ctx, target); err != nil && s.logger != nil {
+			s.logger.Debug("could not warm alert areas", "error", err)
+		}
+		wait := alertWarmInterval
+		if s.zoneBacklog.Load() {
+			// Outlast the derived cache entry, or the next pass would only read it.
+			wait = s.config.AlertTTL + 100*time.Millisecond
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(wait):
+		}
+	}
 }
 
 func (s *Server) runCacheJanitor(ctx context.Context) {
@@ -377,19 +411,28 @@ func (s *Server) nearbyAlerts(w http.ResponseWriter, r *http.Request) {
 	s.serveAlerts(w, r, target, "private, no-store")
 }
 
-func (s *Server) serveAlerts(w http.ResponseWriter, r *http.Request, target, cacheControl string) {
+var errAlertsUnavailable = errors.New("alerts upstream unavailable")
+
+func (s *Server) loadAlerts(ctx context.Context, target string) (upstream.Result, error) {
 	cacheKey := "alerts:" + s.privateScopeKey(target)
-	raw, err := s.fetcher.GetValidated(r.Context(), cacheKey, target, "application/geo+json", s.config.AlertTTL, func(body []byte) error {
+	raw, err := s.fetcher.GetValidated(ctx, cacheKey, target, "application/geo+json", s.config.AlertTTL, func(body []byte) error {
 		_, err := decodeAlerts(body)
 		return err
 	}, "application/geo+json", "application/json")
 	if err != nil {
-		writeError(w, http.StatusBadGateway, "upstream_unavailable", err.Error())
-		return
+		return upstream.Result{}, fmt.Errorf("%w: %w", errAlertsUnavailable, err)
 	}
-	result, err := s.enrichedAlerts(r.Context(), target, raw)
+	return s.enrichedAlerts(ctx, target, raw)
+}
+
+func (s *Server) serveAlerts(w http.ResponseWriter, r *http.Request, target, cacheControl string) {
+	result, err := s.loadAlerts(r.Context(), target)
 	if err != nil {
-		writeError(w, http.StatusBadGateway, "invalid_upstream_response", err.Error())
+		code := "invalid_upstream_response"
+		if errors.Is(err, errAlertsUnavailable) {
+			code = "upstream_unavailable"
+		}
+		writeError(w, http.StatusBadGateway, code, err.Error())
 		return
 	}
 	writeCached(w, r, http.StatusOK, result.Value.Body, "application/geo+json", result, cacheControl)

@@ -64,7 +64,7 @@ func (f *Fetcher) PurgeExpired(now time.Time) int {
 }
 
 func (f *Fetcher) Get(ctx context.Context, key, target, accept string, ttl time.Duration, contentTypePrefixes ...string) (Result, error) {
-	return f.get(ctx, key, target, accept, ttl, false, nil, contentTypePrefixes)
+	return f.get(ctx, key, target, accept, ttl, false, nil, nil, contentTypePrefixes)
 }
 
 // GetValidated admits a new upstream body to the cache only after validate
@@ -81,14 +81,31 @@ func (f *Fetcher) GetValidated(
 	if validate == nil {
 		return Result{}, errors.New("upstream body validator is required")
 	}
-	return f.get(ctx, key, target, accept, ttl, false, validate, contentTypePrefixes)
+	return f.get(ctx, key, target, accept, ttl, false, validate, nil, contentTypePrefixes)
+}
+
+// GetCompacted is GetValidated for large documents of which only a small part
+// is needed. It caches and returns the output of compact instead of the
+// upstream body. That output must itself satisfy validate.
+func (f *Fetcher) GetCompacted(
+	ctx context.Context,
+	key, target, accept string,
+	ttl time.Duration,
+	validate func([]byte) error,
+	compact func([]byte) ([]byte, error),
+	contentTypePrefixes ...string,
+) (Result, error) {
+	if validate == nil || compact == nil {
+		return Result{}, errors.New("upstream body validator and compactor are required")
+	}
+	return f.get(ctx, key, target, accept, ttl, false, validate, compact, contentTypePrefixes)
 }
 
 // Refresh performs one conditional upstream recheck even when key is still
 // fresh in the local cache. Forced refreshes coalesce separately from ordinary
 // reads and update the same cached value.
 func (f *Fetcher) Refresh(ctx context.Context, key, target, accept string, ttl time.Duration, contentTypePrefixes ...string) (Result, error) {
-	return f.get(ctx, key, target, accept, ttl, true, nil, contentTypePrefixes)
+	return f.get(ctx, key, target, accept, ttl, true, nil, nil, contentTypePrefixes)
 }
 
 // Derive caches and coalesces a response computed from other fetched values.
@@ -306,6 +323,7 @@ func (f *Fetcher) get(
 	ttl time.Duration,
 	force bool,
 	validate func([]byte) error,
+	compact func([]byte) ([]byte, error),
 	contentTypePrefixes []string,
 ) (Result, error) {
 	now := time.Now().UTC()
@@ -342,7 +360,7 @@ func (f *Fetcher) get(
 	f.inflight[inflightKey] = current
 	f.mu.Unlock()
 
-	current.result, current.err = f.fetch(ctx, key, target, accept, ttl, force, validate, contentTypePrefixes)
+	current.result, current.err = f.fetch(ctx, key, target, accept, ttl, force, validate, compact, contentTypePrefixes)
 	close(current.done)
 	f.mu.Lock()
 	delete(f.inflight, inflightKey)
@@ -356,6 +374,7 @@ func (f *Fetcher) fetch(
 	ttl time.Duration,
 	force bool,
 	validate func([]byte) error,
+	compact func([]byte) ([]byte, error),
 	contentTypePrefixes []string,
 ) (Result, error) {
 	now := time.Now().UTC()
@@ -438,6 +457,14 @@ func (f *Fetcher) fetch(
 				return Result{Value: staleValue, State: cache.Stale}, nil
 			}
 			return Result{}, fmt.Errorf("validate upstream response: %w", err)
+		}
+	}
+	if compact != nil {
+		if body, err = compact(body); err != nil {
+			if hasStale && staleState == cache.Stale {
+				return Result{Value: staleValue, State: cache.Stale}, nil
+			}
+			return Result{}, fmt.Errorf("compact upstream response: %w", err)
 		}
 	}
 	value := cache.Value{
